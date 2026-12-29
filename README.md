@@ -11,7 +11,6 @@
   <a href="https://github.com/Beno-Goulart/DevStats/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Beno-Goulart/DevStats?style=flat" alt="License"></a>
   <a href="https://github.com/Beno-Goulart/DevStats/commits/main"><img src="https://img.shields.io/github/last-commit/Beno-Goulart/DevStats?style=flat" alt="Last commit"></a>
   <img src="https://img.shields.io/badge/Java-21-ED8B00?style=flat&logo=openjdk&logoColor=white" alt="Java 21">
-  <img src="https://img.shields.io/badge/Deploy-Fly.io-7B3FE4?style=flat&logo=flydotio&logoColor=white" alt="Fly.io">
 </p>
 
 <p align="center">
@@ -310,25 +309,9 @@ Open [graphify-out/graph.html](https://beno-goulart.github.io/DevStats/graphify-
 
 ## Deploy
 
-### Fly.io (Production)
+### Cloudflare Worker (Production)
 
-```bash
-# Install flyctl
-curl -L https://fly.io/install.sh | sh
-
-# Launch
-flyctl launch
-
-# Set environment variables
-flyctl secrets set DISCORD_BOT_TOKEN=your_token
-flyctl secrets set DISCORD_APPLICATION_ID=your_app_id
-flyctl secrets set DISCORD_CLIENT_SECRET=your_secret
-flyctl secrets set DATABASE_URL=your_neon_connection_string
-flyctl secrets set OAUTH_REDIRECT_URI=https://your-app.fly.dev/callback
-
-# Deploy
-flyctl deploy
-```
+The serverless version lives in [`worker/`](./worker) — no 24/7 server. Deploy it with [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (`npx wrangler deploy`); a GitHub webhook triggers the sync on every push and an hourly cron keeps the numbers fresh. See [worker/README.md](./worker/README.md) for setup.
 
 ### Local Development
 
@@ -358,7 +341,7 @@ The bot uses SQLite locally when `DATABASE_URL` is not set.
 | Database | PostgreSQL via [Neon](https://neon.tech) (prod) / SQLite (local) |
 | Migrations | [Liquibase](https://www.liquibase.org) |
 | Build | Maven + Shade Plugin (fat JAR) |
-| Deployment | [Fly.io](https://fly.io) (Docker) |
+| Deployment | [Cloudflare Workers](https://workers.cloudflare.com) (serverless) + Docker/local (Java bot) |
 | CI | GitHub Actions |
 
 ## Project Structure
