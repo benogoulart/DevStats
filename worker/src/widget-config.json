@@ -1,0 +1,208 @@
+{
+  "_type": "discord_widget_config",
+  "surfaces": {
+    "widget_bottom": {
+      "layout": "widget_bottom_collection",
+      "components": {
+        "item_1": {
+          "fields": {
+            "description": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Depends on Teammates™"
+            },
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "trophy"
+            },
+            "name": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Win Rate"
+            }
+          }
+        },
+        "item_2": {
+          "fields": {
+            "description": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Working as Intended"
+            },
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "explosion"
+            },
+            "name": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Missed Ultimates"
+            }
+          }
+        },
+        "item_3": {
+          "fields": {
+            "description": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "999"
+            },
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "warning"
+            },
+            "name": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "C9 Counter"
+            }
+          }
+        },
+        "item_4": {
+          "fields": {
+            "description": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Accidental"
+            },
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "crosshair"
+            },
+            "name": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Headshots"
+            }
+          }
+        }
+      }
+    },
+    "mini_profile": {
+      "layout": "mini_profile_hero_stat",
+      "components": {
+        "stat": {
+          "fields": {
+            "text": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "\"My supports are trolling.\""
+            },
+            "icon": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "warning"
+            },
+            "label": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Current Excuse"
+            }
+          }
+        },
+        "hero_image": {
+          "fields": {
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "streamer"
+            }
+          }
+        }
+      }
+    },
+    "widget_top": {
+      "layout": "widget_top_hero",
+      "components": {
+        "title": {
+          "fields": {
+            "text": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Professional Thrower"
+            }
+          }
+        },
+        "subtitle_1": {
+          "fields": {
+            "text": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Top 500 Excuse Generator"
+            },
+            "icon": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "overwatch"
+            }
+          }
+        },
+        "hero_image": {
+          "fields": {
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "streamer"
+            }
+          }
+        },
+        "subtitle_2": {
+          "fields": {
+            "text": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Definitely not my fault"
+            },
+            "icon": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "controller"
+            }
+          }
+        }
+      }
+    },
+    "add_widget_preview": {
+      "layout": "add_widget_preview_contained",
+      "components": {
+        "contained_image": {
+          "fields": {
+            "image": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "streamer"
+            }
+          }
+        }
+      }
+    },
+    "activity_accessory": {
+      "layout": "activity_accessory_stat",
+      "components": {
+        "stat": {
+          "fields": {
+            "text": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Blaming Matchmaking"
+            },
+            "icon": {
+              "value_type": "application_asset",
+              "presentation_type": "image",
+              "value": "warning"
+            },
+            "label": {
+              "value_type": "custom_string",
+              "presentation_type": "text",
+              "value": "Current Mood"
+            }
+          }
+        }
+      }
+    }
+  }
+}
