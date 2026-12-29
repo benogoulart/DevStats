@@ -8,7 +8,7 @@ sem PC ligado. Plano gratuito da Cloudflare cobre com folga.
 
 ```
 push no GitHub -> webhook -> Worker -> API do GitHub (stats)
-                                   -> PATCH no widget do Discord
+                                  -> PATCH no widget do Discord
 cron de hora em hora -> mesma sincronização (mantém os números frescos)
 ```
 
@@ -38,12 +38,17 @@ O deploy imprime a URL, algo como `https://devstats.<seu-subdominio>.workers.dev
    `https://devstats.<seu-subdominio>.workers.dev/callback`.
 2. Abra `https://devstats.<seu-subdominio>.workers.dev/setup` no navegador e
    autorize. Os tokens ficam no KV e o Worker renova sozinho.
-3. Em cada repo do GitHub que quiser monitorar: Settings → Webhooks →
-   Add webhook:
-   - Payload URL: `https://devstats.<seu-subdominio>.workers.dev/webhook/github`
-   - Content type: `application/json`
-   - Secret: o mesmo valor de `GITHUB_WEBHOOK_SECRET`
+3. Para sincronizar em todos os repos (atuais e futuros) de uma vez, crie um
+   GitHub App privado (Settings → Developer settings → GitHub Apps):
+   - Webhook URL: `https://devstats.<seu-subdominio>.workers.dev/webhook/github`
+   - Webhook secret: o mesmo valor de `GITHUB_WEBHOOK_SECRET`
+   - Permissões: Contents e Metadata, somente leitura
    - Evento: apenas `push`
+   - Instalação: somente na sua conta, em **All repositories**
+
+   Alternativa: cadastrar o webhook repo por repo em Settings → Webhooks,
+   com a mesma URL, content type `application/json`, o mesmo secret e
+   apenas o evento `push`.
 
 Pronto: cada push atualiza o perfil em segundos. Para forçar uma
 sincronização: `GET /refresh?key=<SYNC_KEY>`.
