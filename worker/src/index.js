@@ -177,7 +177,8 @@ async function loadProfile(env) {
 
   const thirtyDaysAgo = Date.now() - 30 * 24 * 3600 * 1000;
   const active = repos.filter((r) => Date.parse(r.pushed_at) > thirtyDaysAgo).length;
-  const latest = repos.reduce((a, r) => (!a || r.updated_at > a.updated_at ? r : a), null);
+  // Ultimo repo pelo ultimo push (updated_at muda com estrela/issue/etc.).
+  const latest = repos.reduce((a, r) => (!a || r.pushed_at > a.pushed_at ? r : a), null);
 
   // Linguagem principal pela linguagem de cada repo (o Java somava bytes por
   // repo, mas isso estoura o limite de 50 subrequests do plano free).
@@ -198,12 +199,14 @@ async function loadProfile(env) {
     // Token sem acesso a /user/events (ex.: fine-grained): usa eventos publicos.
     events = await githubJson(env, `/users/${encodeURIComponent(username)}/events/public?per_page=100`);
   }
-  const startOfDayUtc = new Date();
-  startOfDayUtc.setUTCHours(0, 0, 0, 0);
+  // "Hoje" no fuso do dono; a API de eventos nem sempre traz payload.commits,
+  // entao usa payload.size/distinct_size como contagem do push.
+  const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+  const today = dayFmt.format(new Date());
   let commitsToday = 0;
   for (const e of events) {
-    if (e.type !== "PushEvent" || Date.parse(e.created_at) <= startOfDayUtc.getTime()) continue;
-    commitsToday += e.payload?.commits?.length || 0;
+    if (e.type !== "PushEvent" || dayFmt.format(new Date(e.created_at)) !== today) continue;
+    commitsToday += e.payload?.commits?.length || e.payload?.distinct_size || e.payload?.size || 0;
   }
 
   return {
