@@ -2,20 +2,20 @@ name = "devstats"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Sincroniza de hora em hora mesmo sem commit (zera "commits de hoje" etc.)
+# Sync hourly even without commits (resets "commits today", etc.)
 [triggers]
 crons = ["0 * * * *"]
 
 [vars]
-DISCORD_APPLICATION_ID = "1520821686436630528"
-DISCORD_USER_ID = "PREENCHA_SEU_USER_ID"
-GITHUB_USERNAME = "benogoulart"
+DISCORD_APPLICATION_ID = "YOUR_DISCORD_APPLICATION_ID"
+DISCORD_USER_ID = "YOUR_DISCORD_USER_ID"
+GITHUB_USERNAME = "YOUR_GITHUB_USERNAME"
 
-# Crie com: npx wrangler kv namespace create DEVSTATS_KV
-# e cole o id retornado abaixo.
+# Create with: npx wrangler kv namespace create DEVSTATS_KV
+# then paste the returned id below.
 [[kv_namespaces]]
 binding = "DEVSTATS_KV"
-id = "PREENCHA_O_ID_DO_KV"
+id = "YOUR_KV_NAMESPACE_ID"
 
 [observability]
 enabled = true

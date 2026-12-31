@@ -1,22 +1,16 @@
-# Env files
+# Secrets and local config
 **/.env
+.dev.vars
 
-# Database
-*.db
-
-# Build
-target/
-build/
-!**/src/main/**/target/
-!**/src/test/**/target/
+# Dependencies and build output
+node_modules/
+.wrangler/
+dist/
 
 # IDE
 .idea/
 .vscode/
 *.iml
-*.iws
-*.ipr
-.kotlin
 
 # OS
 .DS_Store
@@ -24,4 +18,3 @@ Thumbs.db
 
 # Logs
 *.log
-logs/

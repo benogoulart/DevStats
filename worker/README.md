@@ -1,63 +1,65 @@
 # DevStats Worker (Cloudflare)
 
-Versão serverless do DevStats para uso pessoal: recebe o webhook do GitHub,
-busca as stats e atualiza o widget do Discord. Sem servidor 24/7, sem Fly,
-sem PC ligado. Plano gratuito da Cloudflare cobre com folga.
+Serverless DevStats for personal use: receives the GitHub webhook, fetches
+your stats, and updates your Discord profile widget. No 24/7 server and no
+PC left on — the Cloudflare free plan covers it easily.
 
-## Como funciona
+## How it works
 
 ```
-push no GitHub -> webhook -> Worker -> API do GitHub (stats)
-                                  -> PATCH no widget do Discord
-cron de hora em hora -> mesma sincronização (mantém os números frescos)
+push on GitHub -> webhook -> Worker -> GitHub API (stats)
+                                   -> PATCH on the Discord widget
+hourly cron    -> same sync (keeps the numbers fresh)
 ```
 
-## Deploy (uma vez)
+## Deploy (once)
 
-Pré-requisitos: Node.js instalado e conta gratuita na Cloudflare.
+Prerequisites: Node.js installed and a free Cloudflare account.
 
 ```bash
 cd worker
 npx wrangler login
-npx wrangler kv namespace create DEVSTATS_KV   # cole o id no wrangler.toml
-# edite o wrangler.toml: DISCORD_USER_ID e o id do KV
+npx wrangler kv namespace create DEVSTATS_KV   # paste the id into wrangler.toml
+# edit wrangler.toml: DISCORD_APPLICATION_ID, DISCORD_USER_ID, GITHUB_USERNAME, KV id
 npx wrangler secret put DISCORD_BOT_TOKEN
 npx wrangler secret put DISCORD_CLIENT_SECRET
-npx wrangler secret put GITHUB_WEBHOOK_SECRET  # invente uma senha longa
-npx wrangler secret put SYNC_KEY               # invente outra, p/ /refresh manual
-npx wrangler secret put GITHUB_TOKEN           # opcional, mas recomendado
+npx wrangler secret put GITHUB_WEBHOOK_SECRET  # invent a long random value
+npx wrangler secret put SYNC_KEY               # another one, for manual /refresh
+npx wrangler secret put GITHUB_TOKEN           # optional, but recommended
 npx wrangler deploy
 ```
 
-O deploy imprime a URL, algo como `https://devstats.<seu-subdominio>.workers.dev`.
+The deploy prints your URL, something like
+`https://devstats.<your-subdomain>.workers.dev`.
 
-## Conectar (uma vez)
+## Connect (once)
 
-1. No [Discord Developer Portal](https://discord.com/developers/applications),
-   no app do DevStats → OAuth2 → Redirects, adicione
-   `https://devstats.<seu-subdominio>.workers.dev/callback`.
-2. Abra `https://devstats.<seu-subdominio>.workers.dev/setup` no navegador e
-   autorize. Os tokens ficam no KV e o Worker renova sozinho.
-3. Para sincronizar em todos os repos (atuais e futuros) de uma vez, crie um
-   GitHub App privado (Settings → Developer settings → GitHub Apps):
-   - Webhook URL: `https://devstats.<seu-subdominio>.workers.dev/webhook/github`
-   - Webhook secret: o mesmo valor de `GITHUB_WEBHOOK_SECRET`
-   - Permissões: Contents e Metadata, somente leitura
-   - Evento: apenas `push`
-   - Instalação: somente na sua conta, em **All repositories**
+1. In the [Discord Developer Portal](https://discord.com/developers/applications),
+   open your DevStats application → OAuth2 → Redirects and add
+   `https://devstats.<your-subdomain>.workers.dev/callback`.
+2. Open `https://devstats.<your-subdomain>.workers.dev/setup` in your browser
+   and authorize. Tokens are stored in KV and refreshed automatically.
+3. Point GitHub at the Worker. Two options:
+   - **All repositories (recommended):** create a private GitHub App on your
+     account, install it on **All repositories** (current and future),
+     subscribe only to the `push` event, and set its webhook URL to
+     `https://devstats.<your-subdomain>.workers.dev/webhook/github` with the
+     same secret as `GITHUB_WEBHOOK_SECRET`. Read-only Contents and Metadata
+     permissions are enough.
+   - **Per repository:** in each repo, Settings → Webhooks → Add webhook,
+     with the same payload URL, `application/json` content type, the same
+     secret, and only the `push` event.
 
-   Alternativa: cadastrar o webhook repo por repo em Settings → Webhooks,
-   com a mesma URL, content type `application/json`, o mesmo secret e
-   apenas o evento `push`.
+Done: every push updates your profile within seconds. To force a sync, call
+`GET /refresh?key=<SYNC_KEY>`.
 
-Pronto: cada push atualiza o perfil em segundos. Para forçar uma
-sincronização: `GET /refresh?key=<SYNC_KEY>`.
+## Notes and limits
 
-## Limites e diferenças para o bot Java
-
-- Comandos slash (`/widget setup` etc.) não existem aqui — o setup é a
-  página `/setup`. Para uso pessoal não fazem falta.
-- Linguagem principal é calculada pela linguagem de cada repo, não por
-  bytes (o Java fazia uma chamada por repo; o plano free permite 50
-  subrequests por invocação).
-- Um usuário só (o dono). Multiusuário continua sendo o bot Java.
+- There are no slash commands; setup is the `/setup` page, which is all a
+  personal deployment needs.
+- Primary language comes from each repo's language field, not byte counts
+  (the free plan allows 50 subrequests per invocation).
+- Commits today comes from GitHub commit search in the owner's timezone;
+  the events API does not list recent pushes reliably.
+- Single user: the Discord application owner. That matches the current
+  Widgets v2 restriction.
