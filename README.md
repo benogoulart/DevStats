@@ -39,11 +39,17 @@ DevStats is a serverless [Cloudflare Worker](worker/) that displays your **GitHu
 
 ## How it works
 
+```mermaid
+graph LR
+    Push["GitHub push<br/>(GitHub App webhook)"] --> Worker
+    Cron["Hourly cron"] --> Worker
+    Worker["Cloudflare Worker"] -->|fetch stats| API["GitHub API"]
+    Worker -->|"PATCH identity profile"| Widget["Discord profile widget"]
+    Worker <--> KV[("Workers KV<br/><i>OAuth tokens</i>")]
 ```
-push on GitHub -> webhook -> Worker -> GitHub API (stats)
-                                   -> PATCH on the Discord widget
-hourly cron    -> same sync (keeps "commits today" and stats fresh)
-```
+
+Full diagrams (push flow, OAuth setup, sync triggers) are in
+[`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 To cover **all current and future repositories** with a single webhook, install a private GitHub App on your account with access to all repositories, subscribing only to `push` events and pointing at the Worker's `/webhook/github` endpoint. A per-repository webhook works too.
 
@@ -77,6 +83,7 @@ DevStats/
 │   ├── wrangler.toml
 │   └── README.md            # deploy and setup guide
 ├── docs/                    # logo, preview, privacy policy, terms
+├── ARCHITECTURE.md          # Mermaid diagrams of the Worker design
 ├── LICENSE
 └── README.md
 ```
