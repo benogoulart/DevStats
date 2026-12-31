@@ -1,237 +1,108 @@
-# DevStats - Architecture
+# DevStats Architecture
 
-## Class Dependency Graph
+DevStats is a single Cloudflare Worker. It receives GitHub push webhooks,
+fetches fresh stats from the GitHub API, and patches the owner's Discord
+profile widget. An hourly cron runs the same sync so time-based fields
+("commits today") stay correct even without pushes.
+
+## System overview
 
 ```mermaid
 graph TD
-    Main["Main.java<br/><i>Entry Point</i>"]
-    
-    subgraph Commands
-        WidgetCommand["WidgetCommand<br/><i>/router</i>"]
-        WidgetSetupCmd["WidgetSetupCommand<br/><i>/setup</i>"]
-        WidgetGithubCmd["WidgetGithubCommand<br/><i>/github</i>"]
-        WidgetRefreshCmd["WidgetRefreshCommand<br/><i>/refresh</i>"]
+    subgraph GitHub
+        Repos["All repositories<br/>(current and future)"]
+        App["Private GitHub App<br/><i>push events only</i>"]
+        API["GitHub REST API<br/><i>profile, repos, commit search</i>"]
+        Repos -->|push| App
     end
-    
-    subgraph HTTP
-        OAuthServer["OAuthServer<br/><i>:8080</i>"]
-        OAuthCallback["OAuthCallbackHandler<br/><i>/callback</i>"]
-        WebhookServer["WebhookServer<br/><i>:8080</i>"]
-        WebhookHandler["WebhookHandler<br/><i>/webhook/github</i>"]
+
+    subgraph Cloudflare["Cloudflare (free plan)"]
+        Worker["DevStats Worker<br/><i>worker/src/index.js</i>"]
+        KV[("Workers KV<br/><i>Discord OAuth tokens</i>")]
+        Cron["Cron trigger<br/><i>hourly</i>"]
+        Worker <--> KV
+        Cron --> Worker
     end
-    
-    subgraph Services
-        DatabaseService["DatabaseService<br/><i>Liquibase + CRUD</i>"]
-        OAuthService["OAuthService<br/><i>Discord OAuth2</i>"]
-        GithubService["GithubService<br/><i>GitHub REST API</i>"]
-        WidgetSyncService["WidgetSyncService<br/><i>Orchestrator</i>"]
-        DiscordWidgetSvc["DiscordWidgetService<br/><i>Widget v2 API</i>"]
-        AutoSyncService["AutoSyncService<br/><i>Periodic 1min</i>"]
+
+    subgraph Discord
+        OAuth["Discord OAuth2<br/><i>one-time /setup</i>"]
+        Widget["Profile widget<br/><i>Social SDK / Widgets v2</i>"]
     end
-    
-    subgraph Models
-        Config["Config<br/><i>Static config</i>"]
-        UserData["UserData<br/><i>DB Entity</i>"]
-        GithubProfile["GithubProfile<br/><i>DTO</i>"]
-        WidgetPayload["WidgetPayload"]
-        WidgetData["WidgetData"]
-        DynamicField["DynamicField<br/><i>type 1=text</i>"]
-        ImageField["ImageField<br/><i>type 3=image</i>"]
-        DiscordUser["DiscordUser"]
-        DiscordToken["DiscordTokenResponse"]
-    end
-    
-    subgraph Utils
-        HttpUtils["HttpUtils<br/><i>GET/POST/PATCH</i>"]
-        JsonUtils["JsonUtils<br/><i>Jackson</i>"]
-        DateUtils["DateUtils"]
-    end
-    
-    subgraph External
-        DiscordAPI["Discord API v10"]
-        GitHubAPI["GitHub REST API"]
-        NeonDB[("Neon PostgreSQL")]
-        JDA["JDA WebSocket"]
-    end
-    
-    Main --> Config
-    Main --> DatabaseService
-    Main --> OAuthService
-    Main --> GithubService
-    Main --> DiscordWidgetSvc
-    Main --> WidgetSyncService
-    Main --> WidgetCommand
-    Main --> OAuthServer
-    Main --> WebhookServer
-    Main --> AutoSyncService
-    Main --> JDA
-    
-    WidgetCommand --> WidgetSetupCmd
-    WidgetCommand --> WidgetGithubCmd
-    WidgetCommand --> WidgetRefreshCmd
-    
-    WidgetSetupCmd --> OAuthService
-    WidgetGithubCmd --> DatabaseService
-    WidgetRefreshCmd --> WidgetSyncService
-    WidgetRefreshCmd --> DatabaseService
-    WidgetRefreshCmd --> OAuthService
-    
-    OAuthServer --> OAuthCallback
-    OAuthCallback --> OAuthService
-    OAuthCallback --> DatabaseService
-    WebhookServer --> WebhookHandler
-    WebhookHandler --> WidgetSyncService
-    WebhookHandler --> DatabaseService
-    WebhookHandler --> OAuthService
-    
-    WidgetSyncService --> GithubService
-    WidgetSyncService --> DiscordWidgetSvc
-    
-    AutoSyncService --> WidgetSyncService
-    AutoSyncService --> DatabaseService
-    AutoSyncService --> OAuthService
-    
-    DiscordWidgetSvc --> WidgetPayload
-    WidgetPayload --> WidgetData
-    WidgetData --> DynamicField
-    DynamicField --> ImageField
-    DiscordWidgetSvc --> GithubProfile
-    DiscordWidgetSvc --> Config
-    DiscordWidgetSvc --> HttpUtils
-    
-    OAuthService --> DiscordToken
-    OAuthService --> DiscordUser
-    OAuthService --> HttpUtils
-    OAuthService --> Config
-    
-    GithubService --> GithubProfile
-    GithubService --> DateUtils
-    GithubService --> HttpUtils
-    GithubService --> JsonUtils
-    GithubService --> Config
-    
-    DatabaseService --> UserData
-    DatabaseService --> Config
-    
-    HttpUtils --> JsonUtils
-    
-    DiscordWidgetSvc -.->|"PATCH /identities/0/profile"| DiscordAPI
-    GithubService -.->|"GET /users, /repos, /commits"| GitHubAPI
-    DatabaseService -.->|"JDBC"| NeonDB
-    JDA -.->|"WebSocket"| DiscordAPI
+
+    App -->|"POST /webhook/github<br/>(HMAC-signed)"| Worker
+    Worker -->|fetch stats| API
+    Worker -->|"PATCH identity profile"| Widget
+    OAuth -->|tokens| Worker
 ```
 
-## Request Flow: /widget setup
+## Push sync flow
 
 ```mermaid
 sequenceDiagram
-    participant User as Discord User
-    participant Bot as DevStats Bot
-    participant Discord as Discord API
-    participant Neon as Neon DB
-
-    User->>Bot: /widget setup
-    Bot->>Bot: generateAuthorizationUrl()
-    Bot-->>User: "Click to authorize" (ephemeral)
-    
-    User->>Discord: Click OAuth link
-    Discord-->>User: Authorization page
-    User->>Discord: Approve
-    Discord-->>Bot: GET /callback?code=xxx
-    
-    Bot->>Discord: POST /oauth2/token (code)
-    Discord-->>Bot: access_token + refresh_token
-    Bot->>Discord: GET /users/@me
-    Discord-->>Bot: DiscordUser{id, username}
-    Bot->>Neon: INSERT/UPDATE users
-    Neon-->>Bot: OK
-    Bot-->>User: "Connected successfully!" (HTML)
-```
-
-## Request Flow: /widget refresh
-
-```mermaid
-sequenceDiagram
-    participant User as Discord User
-    participant Bot as DevStats Bot
-    participant Neon as Neon DB
-    participant GitHub as GitHub API
-    participant Discord as Discord API
-
-    User->>Bot: /widget refresh
-    Bot->>Neon: findUser(discordId)
-    Neon-->>Bot: UserData
-    Bot-->>User: "Syncing widget..." (ephemeral)
-    
-    Note over Bot,Discord: (async)
-    Bot->>Bot: ensureValidToken()
-    Bot->>GitHub: GET /users/{username}
-    GitHub-->>Bot: profile data
-    Bot->>GitHub: GET /users/{username}/repos
-    GitHub-->>Bot: repos list
-    Bot->>GitHub: GET /repos/.../languages
-    GitHub-->>Bot: language stats
-    Bot->>GitHub: GET /repos/.../commits
-    GitHub-->>Bot: recent commits
-    
-    Bot->>Discord: PATCH /applications/{id}/users/{userId}/identities/0/profile
-    Discord-->>Bot: 200 OK
-    Bot->>Neon: UPDATE last_sync
-    Bot-->>User: "Synced successfully!" (updated msg)
-```
-
-## Request Flow: GitHub Webhook
-
-```mermaid
-sequenceDiagram
-    participant GitHub as GitHub
-    participant Bot as DevStats Bot
-    participant Neon as Neon DB
+    participant Dev as Developer
+    participant GH as GitHub
+    participant App as GitHub App (webhook)
+    participant W as Cloudflare Worker
     participant API as GitHub API
-    participant Discord as Discord API
+    participant D as Discord
 
-    GitHub->>Bot: POST /webhook/github (push event)
-    Bot->>Bot: verify HMAC-SHA256 signature
-    Bot->>Neon: findUserByGithubUsername(sender)
-    Neon-->>Bot: UserData
-    
-    Note over Bot,Discord: (async)
-    Bot->>Bot: ensureValidToken()
-    Bot->>API: getProfile(username)
-    API-->>Bot: GithubProfile
-    Bot->>Discord: PATCH identities/0/profile
-    Discord-->>Bot: 200 OK
-    Bot->>Neon: UPDATE last_sync
-    Bot-->>GitHub: 200 OK
+    Dev->>GH: git push (any repository)
+    GH->>App: push event
+    App->>W: POST /webhook/github (HMAC signature)
+    W->>W: verify signature, respond 200 immediately
+    W->>API: GET /users/{username}
+    W->>API: GET /users/{username}/repos (paginated)
+    W->>API: GET /repos/{latest}/commits?per_page=1
+    W->>API: GET /search/commits?q=author:{username} author-date:{today}
+    W->>W: build widget payload (fields capped at 100 chars)
+    W->>D: PATCH /applications/{app}/users/{user}/identities/0/profile
+    D-->>Dev: profile widget updated
 ```
 
-## Infrastructure
+## One-time setup (Discord OAuth)
+
+```mermaid
+sequenceDiagram
+    participant Owner
+    participant W as Cloudflare Worker
+    participant D as Discord
+    participant KV as Workers KV
+
+    Owner->>W: GET /setup
+    W-->>Owner: redirect to Discord OAuth (identify + sdk.social_layer)
+    Owner->>D: authorize
+    D-->>W: GET /callback?code=...
+    W->>D: exchange code for access + refresh tokens
+    W->>KV: store tokens (discord_tokens)
+    W->>W: run first sync
+    Note over W,KV: Later syncs refresh the access token<br/>automatically when it expires.
+```
+
+## Sync triggers
 
 ```mermaid
 graph LR
-    subgraph Fly.io ["Fly.io (ams - 256MB)"]
-        Container["Java 21 Container<br/>app.jar<br/>port 8080"]
-    end
-    
-    subgraph Discord
-        Gateway["Gateway<br/>(slash commands)"]
-        REST["REST API<br/>(widget profile)"]
-        OAuth2["OAuth2<br/>(authorization)"]
-    end
-    
-    subgraph Neon ["Neon PostgreSQL<br/>(free tier)"]
-        DB[("users table<br/>BIGINT timestamps")]
-    end
-    
-    subgraph GitHub
-        REST2["REST API<br/>(user data)"]
-        WH["Webhooks<br/>(push events)"]
-    end
-    
-    Container <-->|"WebSocket"| Gateway
-    Container <-->|"PATCH profile"| REST
-    Container <-->|"token exchange"| OAuth2
-    Container <-->|"JDBC"| DB
-    Container <-->|"REST"| REST2
-    WH -->|"POST /webhook/github"| Container
+    Push["GitHub push<br/>(webhook)"] --> Sync
+    Cron["Hourly cron"] --> Sync
+    Refresh["GET /refresh?key=...<br/>(manual, SYNC_KEY)"] --> Sync
+    Setup["OAuth callback<br/>(first sync)"] --> Sync
+    Sync["sync()<br/><i>fetch stats + patch widget</i>"] --> Widget["Discord profile widget"]
 ```
+
+## Design notes
+
+- **Universal webhook:** a private GitHub App installed on all repositories
+  (current and future) sends every `push` to the Worker, so new repos are
+  covered with zero extra setup. Per-repository webhooks also work.
+- **No database:** the only persisted state is the Discord OAuth token pair
+  in Workers KV. Stats are always fetched live from GitHub.
+- **Latest repository** is chosen by `pushed_at`, not `updated_at`
+  (stars and issues also bump `updated_at`).
+- **Commits today** comes from GitHub commit search in the owner's
+  timezone; the events API does not list recent pushes reliably.
+- **Free-plan budget:** primary language is derived from each repo's
+  language field instead of per-repo byte counts, keeping subrequests
+  well under the 50-per-invocation limit.
+- **Single user by design:** Discord Widgets v2 currently only render on
+  the application owner's profile, so the Worker serves exactly one
+  Discord user and one GitHub account.

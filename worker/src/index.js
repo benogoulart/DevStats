@@ -1,15 +1,15 @@
-// DevStats Worker — recebe o webhook do GitHub e atualiza o widget do Discord.
-// Substitui o bot Java para o caso de uso pessoal: sem servidor 24/7.
+// DevStats Worker - receives GitHub webhooks and updates the Discord widget.
+// Personal, serverless DevStats: no 24/7 server required.
 //
-// Rotas:
-//   POST /webhook/github  -> push no GitHub dispara a sincronizacao
-//   GET  /setup           -> redireciona para o OAuth do Discord (uma vez)
-//   GET  /callback        -> recebe o code do OAuth e guarda os tokens no KV
-//   GET  /refresh?key=..  -> sincroniza manualmente (protegido por SYNC_KEY)
-//   Cron (de hora em hora) -> mantem "commits de hoje" e stats frescos
+// Routes:
+//   POST /webhook/github  -> a GitHub push triggers a sync
+//   GET  /setup           -> redirects to Discord OAuth (one-time setup)
+//   GET  /callback        -> receives the OAuth code and stores tokens in KV
+//   GET  /refresh?key=..  -> manual sync (protected by SYNC_KEY)
+//   Hourly cron -> keeps "commits today" and stats fresh
 //
 // Secrets (wrangler secret put): DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET,
-//   GITHUB_WEBHOOK_SECRET, SYNC_KEY e opcionalmente GITHUB_TOKEN.
+//   GITHUB_WEBHOOK_SECRET, SYNC_KEY, and optionally GITHUB_TOKEN.
 // Vars (wrangler.toml): DISCORD_APPLICATION_ID, DISCORD_USER_ID, GITHUB_USERNAME.
 
 import widgetConfig from "./widget-config.json";
@@ -48,11 +48,11 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(sync(env).catch((e) => console.error("cron sync falhou:", e.message)));
+    ctx.waitUntil(sync(env).catch((e) => console.error("cron sync failed:", e.message)));
   },
 };
 
-// ---------- Webhook do GitHub ----------
+// ---------- GitHub webhook ----------
 
 async function handleWebhook(request, env, ctx) {
   const event = request.headers.get("X-GitHub-Event");
@@ -66,8 +66,8 @@ async function handleWebhook(request, env, ctx) {
   if (event === "ping") return new Response("pong");
   if (event !== "push") return new Response("ignored");
 
-  // Responde rapido e sincroniza em segundo plano.
-  ctx.waitUntil(sync(env).catch((e) => console.error("webhook sync falhou:", e.message)));
+  // Respond quickly and sync in the background.
+  ctx.waitUntil(sync(env).catch((e) => console.error("webhook sync failed:", e.message)));
   return new Response("OK");
 }
 
@@ -88,7 +88,7 @@ async function verifySignature(body, signature, secret) {
   return diff === 0;
 }
 
-// ---------- OAuth do Discord (setup unico + renovacao) ----------
+// ---------- Discord OAuth (one-time setup + refresh) ----------
 
 function authorizeUrl(env, origin) {
   const params = new URLSearchParams({
@@ -110,8 +110,8 @@ async function handleCallback(url, env, ctx) {
     redirect_uri: url.origin + "/callback",
   });
   await saveTokens(env, tokens);
-  ctx.waitUntil(sync(env).catch((e) => console.error("sync pos-setup falhou:", e.message)));
-  return new Response("Conta conectada. O widget ja vai sincronizar e o webhook cuida do resto.");
+  ctx.waitUntil(sync(env).catch((e) => console.error("post-setup sync failed:", e.message)));
+  return new Response("Account connected. The widget will sync now, and the webhook handles the rest.");
 }
 
 async function discordTokenRequest(env, fields) {
@@ -140,7 +140,7 @@ async function saveTokens(env, tokens) {
 
 async function getAccessToken(env) {
   const raw = await env.DEVSTATS_KV.get("discord_tokens");
-  if (!raw) throw new Error("sem tokens: acesse /setup uma vez");
+  if (!raw) throw new Error("no tokens stored: open /setup once");
   const record = JSON.parse(raw);
   if (Date.now() < record.expires_at - 60_000) return record.access_token;
   const tokens = await discordTokenRequest(env, {
@@ -150,7 +150,7 @@ async function getAccessToken(env) {
   return (await saveTokens(env, tokens)).access_token;
 }
 
-// ---------- Stats do GitHub (mesma logica do GithubService.java) ----------
+// ---------- GitHub stats ----------
 
 async function githubJson(env, path) {
   const headers = {
@@ -160,7 +160,7 @@ async function githubJson(env, path) {
   };
   if (env.GITHUB_TOKEN) headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
   const res = await fetch(GITHUB_API + path, { headers });
-  if (!res.ok) throw new Error("GitHub HTTP " + res.status + " em " + path);
+  if (!res.ok) throw new Error("GitHub HTTP " + res.status + " in " + path);
   return res.json();
 }
 
@@ -177,11 +177,11 @@ async function loadProfile(env) {
 
   const thirtyDaysAgo = Date.now() - 30 * 24 * 3600 * 1000;
   const active = repos.filter((r) => Date.parse(r.pushed_at) > thirtyDaysAgo).length;
-  // Ultimo repo pelo ultimo push (updated_at muda com estrela/issue/etc.).
+  // Latest repo by latest push (updated_at changes on stars/issues/etc.).
   const latest = repos.reduce((a, r) => (!a || r.pushed_at > a.pushed_at ? r : a), null);
 
-  // Linguagem principal pela linguagem de cada repo (o Java somava bytes por
-  // repo, mas isso estoura o limite de 50 subrequests do plano free).
+  // Primary language from each repo's language field (summing bytes per repo
+  // would exceed the free plan's 50-subrequest limit).
   const langCount = {};
   for (const r of repos) if (r.language) langCount[r.language] = (langCount[r.language] || 0) + 1;
   const language = Object.entries(langCount).sort((a, b) => b[1] - a[1])[0]?.[0] || "Unknown";
@@ -192,21 +192,16 @@ async function loadProfile(env) {
     lastCommit = commits[0]?.commit?.message || commits[0]?.sha || "";
   }
 
-  let events;
-  try {
-    events = await githubJson(env, env.GITHUB_TOKEN ? "/user/events?per_page=100" : `/users/${encodeURIComponent(username)}/events?per_page=100`);
-  } catch {
-    // Token sem acesso a /user/events (ex.: fine-grained): usa eventos publicos.
-    events = await githubJson(env, `/users/${encodeURIComponent(username)}/events/public?per_page=100`);
-  }
-  // "Hoje" no fuso do dono; a API de eventos nem sempre traz payload.commits,
-  // entao usa payload.size/distinct_size como contagem do push.
-  const dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-  const today = dayFmt.format(new Date());
+  // Commits today via commit search (the events API does not list
+  // recent PushEvents reliably). "Today" uses the owner timezone.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   let commitsToday = 0;
-  for (const e of events) {
-    if (e.type !== "PushEvent" || dayFmt.format(new Date(e.created_at)) !== today) continue;
-    commitsToday += e.payload?.commits?.length || e.payload?.distinct_size || e.payload?.size || 0;
+  try {
+    const q = encodeURIComponent(`author:${username} author-date:${today}`);
+    const search = await githubJson(env, `/search/commits?q=${q}&per_page=1`);
+    commitsToday = search.total_count || 0;
+  } catch {
+    commitsToday = 0;
   }
 
   return {
@@ -222,7 +217,7 @@ async function loadProfile(env) {
   };
 }
 
-// ---------- Sincronizacao com o widget do Discord ----------
+// ---------- Discord widget sync ----------
 
 async function sync(env) {
   const [profile, accessToken] = await Promise.all([loadProfile(env), getAccessToken(env)]);
@@ -252,7 +247,7 @@ async function sync(env) {
   if (!res.ok) {
     const body = await res.text();
     if (body.includes("40106")) {
-      // Identity ja existe: apaga e recria, igual ao bot Java.
+      // Identity already exists: delete and recreate it.
       await fetch(base, { method: "DELETE", headers });
       res = await fetch(base + "/profile", { method: "PATCH", headers, body: JSON.stringify(payload) });
       if (!res.ok) throw new Error("Discord PATCH HTTP " + res.status + ": " + (await res.text()));
