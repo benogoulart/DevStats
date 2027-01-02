@@ -84,9 +84,22 @@ DevStats/
 │   └── README.md            # deploy and setup guide
 ├── docs/                    # logo, preview, privacy policy, terms
 ├── ARCHITECTURE.md          # Mermaid diagrams of the Worker design
+├── CONTRIBUTING.md          # how to contribute (read before opening a PR)
 ├── LICENSE
 └── README.md
 ```
+
+## Contributing
+
+Contributions are welcome! DevStats runs as a live production Worker,
+so please read [CONTRIBUTING.md](CONTRIBUTING.md) first — it covers
+local development with dummy secrets, what never to commit, and how
+pull requests are reviewed (deployment is maintainer-only).
+
+New here? Start with a
+[good first issue](https://github.com/benogoulart/DevStats/labels/good%20first%20issue):
+adding the first tests, improving the self-hosting docs, or translating
+this README. If DevStats is useful to you, a star helps others find it.
 
 ## Links
 
