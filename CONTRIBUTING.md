@@ -79,11 +79,15 @@ with your own Cloudflare, Discord, and GitHub accounts.
 
 ## Tests
 
-There is currently **no test suite and no CI** in this repository, and
-no `package.json`. Adding tests is one of the most valuable
-contributions right now — see the `good first issue` list for scoped
-starting points (webhook signature verification and the
-"commits today" timezone logic are the first targets).
+There is currently **no CI** and no `package.json` in this repository.
+Unit tests use Node.js's built-in test runner (`node:test`) with zero
+external dependencies.
+
+Run the webhook signature tests from the repository root:
+
+```bash
+node --test worker/test/webhook-signature.test.js
+```
 
 If you add tests:
 

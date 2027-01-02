@@ -13,6 +13,7 @@
 // Vars (wrangler.toml): DISCORD_APPLICATION_ID, DISCORD_USER_ID, GITHUB_USERNAME.
 
 import widgetConfig from "./widget-config.json";
+import { verifySignature } from "./verify-signature.js";
 
 const DISCORD_API = "https://discord.com/api/v10";
 const GITHUB_API = "https://api.github.com";
@@ -69,23 +70,6 @@ async function handleWebhook(request, env, ctx) {
   // Respond quickly and sync in the background.
   ctx.waitUntil(sync(env).catch((e) => console.error("webhook sync failed:", e.message)));
   return new Response("OK");
-}
-
-async function verifySignature(body, signature, secret) {
-  if (!signature || !signature.startsWith("sha256=")) return false;
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
-  const expected = "sha256=" + [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  if (expected.length !== signature.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
-  return diff === 0;
 }
 
 // ---------- Discord OAuth (one-time setup + refresh) ----------
