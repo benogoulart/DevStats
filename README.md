@@ -72,6 +72,8 @@ npx wrangler deploy
 
 Then add `https://<your-worker>/callback` as an OAuth2 redirect in the Discord Developer Portal, open `https://<your-worker>/setup` once to authorize, and point your GitHub webhook (or GitHub App) at `https://<your-worker>/webhook/github`.
 
+Running into setup issues? See the [Troubleshooting & FAQ](worker/README.md#troubleshooting--faq) in `worker/README.md`.
+
 ## Repository layout
 
 ```
