@@ -13,6 +13,10 @@
   <img src="https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat&logo=cloudflare&logoColor=white" alt="Cloudflare Workers">
 </p>
 
+<p align="center">
+  <strong>English</strong> | <a href="README.pt-BR.md">Português (BR)</a>
+</p>
+
 ---
 
 DevStats is a serverless [Cloudflare Worker](worker/) that displays your **GitHub activity** on your Discord profile using the Discord Social SDK (Widgets v2). Every push updates the widget within seconds, and an hourly cron keeps the numbers fresh even without commits. No 24/7 server, no database — the Cloudflare free plan covers it easily.
