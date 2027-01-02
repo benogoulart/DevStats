@@ -79,11 +79,11 @@ with your own Cloudflare, Discord, and GitHub accounts.
 
 ## Tests
 
-There is currently **no test suite and no CI** in this repository, and
-no `package.json`. Adding tests is one of the most valuable
-contributions right now — see the `good first issue` list for scoped
-starting points (webhook signature verification and the
-"commits today" timezone logic are the first targets).
+Run the unit tests locally with Node's built-in test runner (Node 20+):
+
+```bash
+node --test worker/test/*.test.js
+```
 
 If you add tests:
 

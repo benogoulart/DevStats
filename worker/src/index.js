@@ -12,7 +12,7 @@
 //   GITHUB_WEBHOOK_SECRET, SYNC_KEY, and optionally GITHUB_TOKEN.
 // Vars (wrangler.toml): DISCORD_APPLICATION_ID, DISCORD_USER_ID, GITHUB_USERNAME.
 
-import widgetConfig from "./widget-config.json";
+import widgetConfig from "./widget-config.json" with { type: "json" };
 
 const DISCORD_API = "https://discord.com/api/v10";
 const GITHUB_API = "https://api.github.com";
@@ -164,7 +164,11 @@ async function githubJson(env, path) {
   return res.json();
 }
 
-async function loadProfile(env) {
+export function formatDateInTimeZone(date = new Date(), timeZone = "America/Sao_Paulo") {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(date);
+}
+
+export async function loadProfile(env) {
   const username = env.GITHUB_USERNAME;
   const user = await githubJson(env, "/users/" + encodeURIComponent(username));
 
@@ -194,7 +198,7 @@ async function loadProfile(env) {
 
   // Commits today via commit search (the events API does not list
   // recent PushEvents reliably). "Today" uses the owner timezone.
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const today = formatDateInTimeZone();
   let commitsToday = 0;
   try {
     const q = encodeURIComponent(`author:${username} author-date:${today}`);
